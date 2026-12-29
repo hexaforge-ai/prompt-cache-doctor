@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prompt-cache-doctor"
+version = "0.1.0"
+description = "Zero-dependency LLM prompt-cache break detector, static scanner, canonical fixer, and FinOps estimator for Anthropic, OpenAI, Gemini, and DeepSeek."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "HexaForge AI"},
+]
+keywords = ["llm", "prompt-caching", "anthropic", "openai", "gemini", "deepseek", "finops", "cli", "linter"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+prompt-cache-doctor = "prompt_cache_doctor.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/hexaforge-ai/prompt-cache-doctor"
+Repository = "https://github.com/hexaforge-ai/prompt-cache-doctor"
+Issues = "https://github.com/hexaforge-ai/prompt-cache-doctor/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
