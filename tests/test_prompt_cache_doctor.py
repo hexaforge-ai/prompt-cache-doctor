@@ -36,15 +36,22 @@ class TestPricing:
         assert resolve_pricing("claude-haiku-4").key == "claude-haiku"
         assert resolve_pricing("gpt-4.1-mini").key == "gpt-4.1"
         assert resolve_pricing("gpt-5").key == "gpt-5"
+        assert resolve_pricing("gpt-5-mini").key == "gpt-5-mini"
         assert resolve_pricing("gemini-2.5-flash").key == "gemini-2.5-flash"
         assert resolve_pricing("gemini-2.5-pro").key == "gemini-2.5-pro"
+        assert resolve_pricing("gemini-3-flash").key == "gemini-3-flash"
         assert resolve_pricing("deepseek-chat").key == "deepseek-chat"
         assert resolve_pricing("deepseek-reasoner").key == "deepseek-reasoner"
+        assert resolve_pricing("deepseek-v4.1-flash").key == "deepseek-v4.1-flash"
+        assert resolve_pricing("qwen3.8-flash-next").key == "qwen3.8-flash-next"
+        assert resolve_pricing("gemma-4-26b-moe").key == "gemma-4-26b-moe"
 
     def test_resolve_by_provider_fallback(self):
         assert resolve_pricing(provider="openai").provider == "openai"
         assert resolve_pricing(provider="gemini").provider == "gemini"
         assert resolve_pricing(provider="deepseek").provider == "deepseek"
+        assert resolve_pricing(provider="evren").provider == "evren"
+        assert pytest.approx(resolve_pricing(provider="evren").discount_ratio, rel=1e-3) == 0.97
         assert resolve_pricing().provider == "anthropic"
 
     def test_estimate_tokens_and_discount(self):
@@ -316,9 +323,69 @@ def build_tools(tools):
         assert scan_path(src) == []
 
     def test_rule_catalog_complete(self):
-        assert len(RULE_CATALOG) == 8
-        for i in range(1, 9):
-            assert f"PCD00{i}" in RULE_CATALOG
+        assert len(RULE_CATALOG) == 10
+        for i in range(1, 11):
+            assert f"PCD{i:03d}" in RULE_CATALOG
+
+    def test_detects_pcd009_too_many_cache_control_breakpoints(self, tmp_path: Path):
+        src = tmp_path / "many_cc.py"
+        src.write_text(
+            """
+def call(client):
+    client.messages.create(
+        model="claude-sonnet-4",
+        system=[
+            {"type": "text", "text": "a", "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": "b", "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": "c", "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": "d", "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": "e", "cache_control": {"type": "ephemeral"}},
+        ],
+        messages=[],
+    )
+""",
+            encoding="utf-8",
+        )
+        ids = {f.rule_id for f in scan_path(src)}
+        assert "PCD009" in ids
+
+    def test_detects_pcd010_mutating_or_shuffling_tools(self, tmp_path: Path):
+        src = tmp_path / "mut_tools.py"
+        src.write_text(
+            """
+import random
+
+def build(tools, extra):
+    tools.append(extra)
+    random.shuffle(tools)
+    return tools
+""",
+            encoding="utf-8",
+        )
+        findings = scan_path(src)
+        pcd010 = [f for f in findings if f.rule_id == "PCD010"]
+        assert len(pcd010) == 2
+
+    def test_evren_explicit_provider_trace(self):
+        recs = [
+            {
+                "provider": "evren",
+                "model": "qwen3.8-flash-next",
+                "system": LONG_SYSTEM,
+                "messages": [{"role": "user", "content": "hi"}],
+            },
+            {
+                "provider": "evren",
+                "model": "qwen3.8-flash-next",
+                "system": LONG_SYSTEM,
+                "messages": [{"role": "user", "content": "hi"}, {"role": "user", "content": "next"}],
+            },
+        ]
+        rep = analyze_trace_records(recs)
+        assert rep.provider == "evren"
+        assert rep.pricing_key == "qwen3.8-flash-next"
+        assert rep.breaks == []
+        assert rep.actual_hit_rate > 0.9
 
 
 class TestReportersAndCLI:
@@ -373,3 +440,20 @@ class TestReportersAndCLI:
         assert fix_out["after"]["actual_hit_rate"] > 0.7
         assert len(fix_out["after"]["breaks"]) == 0
         assert main(["trace", str(fixed_file)]) == 0
+
+        # diff (text, json, markdown)
+        assert main(["diff", str(root / "examples" / "buggy_trace.jsonl"), str(fixed_file)]) == 0
+        diff_txt = capsys.readouterr().out
+        assert "prompt-cache-doctor diff" in diff_txt
+        assert "Cache hit rate" in diff_txt
+
+        assert main(["diff", str(root / "examples" / "buggy_trace.jsonl"), str(fixed_file), "--format", "json"]) == 0
+        diff_json = json.loads(capsys.readouterr().out)
+        assert diff_json["hit_rate_delta_pct"] > 70.0
+        assert diff_json["break_delta"] < 0
+        assert diff_json["monthly_savings_usd"] > 0
+
+        assert main(["diff", str(root / "examples" / "buggy_trace.jsonl"), str(fixed_file), "--format", "markdown"]) == 0
+        diff_md = capsys.readouterr().out
+        assert "Trace Diff" in diff_md
+        assert "| Metric | Before | After | Delta |" in diff_md
