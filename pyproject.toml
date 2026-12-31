@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prompt-cache-doctor"
-version = "0.1.0"
+version = "0.2.0"
 description = "Zero-dependency LLM prompt-cache break detector, static scanner, canonical fixer, and FinOps estimator for Anthropic, OpenAI, Gemini, and DeepSeek."
 readme = "README.md"
 license = {text = "MIT"}
