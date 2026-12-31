@@ -51,6 +51,16 @@ RULE_CATALOG: dict[str, dict[str, str]] = {
         "severity": "low",
         "remediation": "Only attach `cache_control` when the static prefix reaches the provider minimum (>=1024 tokens for Claude Sonnet/Opus, >=2048 for Haiku).",
     },
+    "PCD009": {
+        "title": "More than 4 cache_control breakpoints in a single Anthropic request",
+        "severity": "medium",
+        "remediation": "Consolidate cache breakpoints to at most 4 per request (Anthropic API limit); place them at the end of stable tools, system, and history blocks.",
+    },
+    "PCD010": {
+        "title": "Tools list mutated or shuffled mid-session",
+        "severity": "high",
+        "remediation": "Keep the `tools` list immutable and deterministically sorted across turns; never append, pop, insert, or shuffle tool definitions per request.",
+    },
 }
 
 DEFAULT_EXTENSIONS = {".py", ".js", ".ts", ".jsx", ".tsx", ".mjs", ".go", ".md", ".txt", ".prompt"}
@@ -292,8 +302,22 @@ def _scan_python(path: Path, text: str) -> list[ScanFinding]:
                     if _TOOL_HINT_RE.search(win):
                         add("PCD003", lineno)
 
-            # PCD004 & PCD008: messages.create(...)
+            # PCD010: Mutating or shuffling tools list (e.g. tools.append(), random.shuffle(tools))
+            if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
+                target_name = node.func.value.id
+                if node.func.attr in {"append", "insert", "pop", "extend", "remove"} and _TOOL_HINT_RE.search(target_name):
+                    add("PCD010", lineno)
+            if full_name.endswith("shuffle") and node.args:
+                arg_src = ast.unparse(node.args[0]) if hasattr(ast, "unparse") else ""
+                if _TOOL_HINT_RE.search(arg_src):
+                    add("PCD010", lineno)
+
+            # PCD004, PCD008 & PCD009: messages.create(...)
             if full_name.endswith("messages.create"):
+                # PCD009: count cache_control occurrences across the call AST
+                call_src = ast.unparse(node) if hasattr(ast, "unparse") else ""
+                if call_src.count("cache_control") > 4:
+                    add("PCD009", lineno)
                 kw_map = {kw.arg: kw.value for kw in node.keywords if kw.arg}
                 sys_node = kw_map.get("system")
                 if sys_node is not None:

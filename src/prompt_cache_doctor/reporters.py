@@ -168,5 +168,60 @@ def format_fix_text(result: FixResult, output_path: str) -> str:
     return "\n".join(lines)
 
 
+def build_diff_payload(before: TraceReport, after: TraceReport) -> dict[str, Any]:
+    hit_delta_pct = round((after.actual_hit_rate - before.actual_hit_rate) * 100.0, 2)
+    break_delta = len(after.breaks) - len(before.breaks)
+    trace_saved = round(before.actual_cost_usd - after.actual_cost_usd, 6)
+    monthly_saved = round(before.projected_monthly_waste_usd - after.projected_monthly_waste_usd, 2)
+    return {
+        "provider": after.provider,
+        "pricing_key": after.pricing_key,
+        "monthly_sessions": after.monthly_sessions,
+        "before_hit_rate": round(before.actual_hit_rate, 4),
+        "after_hit_rate": round(after.actual_hit_rate, 4),
+        "hit_rate_delta_pct": hit_delta_pct,
+        "before_breaks": len(before.breaks),
+        "after_breaks": len(after.breaks),
+        "break_delta": break_delta,
+        "before_trace_cost_usd": round(before.actual_cost_usd, 6),
+        "after_trace_cost_usd": round(after.actual_cost_usd, 6),
+        "trace_savings_usd": trace_saved,
+        "before_monthly_waste_usd": before.projected_monthly_waste_usd,
+        "after_monthly_waste_usd": after.projected_monthly_waste_usd,
+        "monthly_savings_usd": monthly_saved,
+    }
+
+
+def format_diff_text(before: TraceReport, after: TraceReport) -> str:
+    d = build_diff_payload(before, after)
+    sign = "+" if d["hit_rate_delta_pct"] >= 0 else ""
+    lines = [
+        f"prompt-cache-doctor diff ({d['provider']} / {d['pricing_key']})",
+        "=" * 64,
+        f"Cache hit rate          : {before.actual_hit_rate * 100:.1f}% -> {after.actual_hit_rate * 100:.1f}% ({sign}{d['hit_rate_delta_pct']:.1f}%)",
+        f"Breaks detected         : {d['before_breaks']} -> {d['after_breaks']} ({d['break_delta']:+d})",
+        f"Trace cost (USD)        : ${before.actual_cost_usd:.5f} -> ${after.actual_cost_usd:.5f} (saved ${d['trace_savings_usd']:.5f})",
+        f"Projected monthly waste : ${d['before_monthly_waste_usd']:,.2f} -> ${d['after_monthly_waste_usd']:,.2f} (saved ${d['monthly_savings_usd']:,.2f}/mo @ {d['monthly_sessions']:,} sessions)",
+    ]
+    return "\n".join(lines)
+
+
+def format_diff_markdown(before: TraceReport, after: TraceReport) -> str:
+    d = build_diff_payload(before, after)
+    sign = "+" if d["hit_rate_delta_pct"] >= 0 else ""
+    return "\n".join(
+        [
+            f"## Prompt Cache Doctor — Trace Diff (`{d['pricing_key']}`)",
+            "",
+            "| Metric | Before | After | Delta |",
+            "| --- | ---: | ---: | ---: |",
+            f"| Cache hit rate | {before.actual_hit_rate * 100:.1f}% | **{after.actual_hit_rate * 100:.1f}%** | `{sign}{d['hit_rate_delta_pct']:.1f}%` |",
+            f"| Breaks detected | {d['before_breaks']} | **{d['after_breaks']}** | `{d['break_delta']:+d}` |",
+            f"| Trace cost (USD) | `${before.actual_cost_usd:.5f}` | `${after.actual_cost_usd:.5f}` | saved `${d['trace_savings_usd']:.5f}` |",
+            f"| Monthly waste ({d['monthly_sessions']:,} sessions) | `${d['before_monthly_waste_usd']:,.2f}` | **`${d['after_monthly_waste_usd']:,.2f}`** | saved **`${d['monthly_savings_usd']:,.2f}/mo`** |",
+        ]
+    )
+
+
 def dump_json(payload: Any) -> str:
     return json.dumps(payload, indent=2, ensure_ascii=False)

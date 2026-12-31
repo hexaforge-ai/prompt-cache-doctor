@@ -72,6 +72,15 @@ MODEL_PRICING: dict[str, ModelPricing] = {
         min_cache_tokens=1024,
         explicit_breakpoints=False,
     ),
+    "gpt-5-mini": ModelPricing(
+        key="gpt-5-mini",
+        provider="openai",
+        input_per_m=0.25,
+        cached_read_per_m=0.025,
+        cache_write_per_m=0.25,
+        min_cache_tokens=1024,
+        explicit_breakpoints=False,
+    ),
     "gemini-2.5-pro": ModelPricing(
         key="gemini-2.5-pro",
         provider="gemini",
@@ -87,6 +96,15 @@ MODEL_PRICING: dict[str, ModelPricing] = {
         input_per_m=0.30,
         cached_read_per_m=0.075,
         cache_write_per_m=0.30,
+        min_cache_tokens=1024,
+        explicit_breakpoints=False,
+    ),
+    "gemini-3-flash": ModelPricing(
+        key="gemini-3-flash",
+        provider="gemini",
+        input_per_m=0.50,
+        cached_read_per_m=0.05,
+        cache_write_per_m=0.50,
         min_cache_tokens=1024,
         explicit_breakpoints=False,
     ),
@@ -108,6 +126,33 @@ MODEL_PRICING: dict[str, ModelPricing] = {
         min_cache_tokens=64,
         explicit_breakpoints=False,
     ),
+    "deepseek-v4.1-flash": ModelPricing(
+        key="deepseek-v4.1-flash",
+        provider="evren",
+        input_per_m=0.567,
+        cached_read_per_m=0.01701,
+        cache_write_per_m=0.567,
+        min_cache_tokens=256,
+        explicit_breakpoints=False,
+    ),
+    "qwen3.8-flash-next": ModelPricing(
+        key="qwen3.8-flash-next",
+        provider="evren",
+        input_per_m=0.567,
+        cached_read_per_m=0.01701,
+        cache_write_per_m=0.567,
+        min_cache_tokens=256,
+        explicit_breakpoints=False,
+    ),
+    "gemma-4-26b-moe": ModelPricing(
+        key="gemma-4-26b-moe",
+        provider="evren",
+        input_per_m=0.378,
+        cached_read_per_m=0.01134,
+        cache_write_per_m=0.378,
+        min_cache_tokens=256,
+        explicit_breakpoints=False,
+    ),
 }
 
 _PROVIDER_DEFAULTS: dict[str, str] = {
@@ -115,6 +160,7 @@ _PROVIDER_DEFAULTS: dict[str, str] = {
     "openai": "gpt-4.1",
     "gemini": "gemini-2.5-pro",
     "deepseek": "deepseek-chat",
+    "evren": "deepseek-v4.1-flash",
 }
 
 
@@ -133,14 +179,26 @@ def resolve_pricing(model: str | None = None, provider: str | None = None) -> Mo
             return MODEL_PRICING["claude-haiku"]
         if "claude" in low or "sonnet" in low:
             return MODEL_PRICING["claude-sonnet"]
+        if "gpt-5-mini" in low:
+            return MODEL_PRICING["gpt-5-mini"]
         if "gpt-5" in low or low.startswith("o3") or low.startswith("o4"):
             return MODEL_PRICING["gpt-5"]
         if "gpt" in low:
             return MODEL_PRICING["gpt-4.1"]
+        if "gemini-3" in low and "flash" in low:
+            return MODEL_PRICING["gemini-3-flash"]
         if "flash" in low and "gemini" in low:
             return MODEL_PRICING["gemini-2.5-flash"]
         if "gemini" in low:
             return MODEL_PRICING["gemini-2.5-pro"]
+        if "deepseek-v4" in low:
+            return MODEL_PRICING["deepseek-v4.1-flash"]
+        if "qwen3.8" in low:
+            return MODEL_PRICING["qwen3.8-flash-next"]
+        if "gemma-4" in low:
+            return MODEL_PRICING["gemma-4-26b-moe"]
+        if "evren" in low:
+            return MODEL_PRICING["deepseek-v4.1-flash"]
         if "reasoner" in low or "r1" in low:
             return MODEL_PRICING["deepseek-reasoner"]
         if "deepseek" in low:

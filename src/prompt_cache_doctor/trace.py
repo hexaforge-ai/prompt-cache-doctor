@@ -116,6 +116,7 @@ def detect_provider(record: dict[str, Any]) -> str:
         "openai",
         "gemini",
         "deepseek",
+        "evren",
     }:
         return explicit.lower()
     model = str(record.get("model", "")).lower()
